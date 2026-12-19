@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 import threading
 import time
 import uuid
@@ -85,6 +86,11 @@ def _persist(state: dict[str, str]) -> None:
 
 @lru_cache(maxsize=1)
 def _lesson_source() -> tuple[str, str]:
+    if os.getenv("VERCEL") == "1":
+        data = json.loads(os.environ["BHOOLMAP_LESSON"])
+        if data["checksum"] != hashlib.sha256(PDF.read_bytes()).hexdigest():
+            raise RuntimeError("Syllabus changed")
+        return data["batch"], data["syllabus"]
     with _LOCK:
         digest = hashlib.sha256(PDF.read_bytes()).hexdigest()
         path = _BATCH if _BATCH.exists() else STATE

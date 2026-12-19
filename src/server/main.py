@@ -1,10 +1,13 @@
 """Local, single-worker synthetic classroom."""
 
+import hmac
 import json
 import os
+import re
 import secrets
 import sqlite3
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager, closing
 from datetime import UTC, datetime
@@ -32,6 +35,9 @@ SYNC_ERRORS = (
 )
 
 load_dotenv(".env")
+HOSTED = os.getenv("VERCEL") == "1"
+if HOSTED:
+    from src.server import hosted
 RUN = os.getenv("BHOOLMAP_RUN") or "class"
 if not RUN.isalnum() or len(RUN) > 32:
     raise ValueError("Use a short alphanumeric run name")
@@ -46,7 +52,25 @@ def now():
     return datetime.now(UTC).isoformat(timespec="seconds")
 
 
+def new_profile(batch):
+    return {
+        "batch": batch,
+        "space": batch + "_" + uuid4().hex[:10],
+        "history": [],
+        "jobs": [],
+        "active": None,
+        "streak": 0,
+        "index": 0,
+        "token": None,
+        "status": "ready",
+        "synced": None,
+        "finished": False,
+    }
+
+
 def read(i):
+    if HOSTED:
+        return hosted.read(i, new_profile)
     with closing(sqlite3.connect(DB)) as db:
         return json.loads(
             db.execute("select data from profiles where id=?", (i,)).fetchone()[0]
@@ -54,6 +78,8 @@ def read(i):
 
 
 def save(i, p):
+    if HOSTED:
+        return hosted.save(i, p)
     with closing(sqlite3.connect(DB)) as db, db:
         db.execute("update profiles set data=? where id=?", (json.dumps(p), i))
 
@@ -66,19 +92,7 @@ def init():
         )
         batch = "bm_" + uuid4().hex[:16]
         for i in range(len(NAMES)):
-            p = {
-                "batch": batch,
-                "space": batch + "_" + uuid4().hex[:10],
-                "history": [],
-                "jobs": [],
-                "active": None,
-                "streak": 0,
-                "index": 0,
-                "token": None,
-                "status": "ready",
-                "synced": None,
-                "finished": False,
-            }
+            p = new_profile(batch)
             db.execute("insert or ignore into profiles values(?,?)", (i, json.dumps(p)))
 
 
@@ -90,9 +104,14 @@ def enqueue(p, kind, text, **extra):
 def process(i):
     with locks[i]:
         p = read(i)
-        if not p["jobs"] or p["status"] != "pending" or p.get("busy"):
+        if (
+            not p["jobs"]
+            or p["status"] != "pending"
+            or (p.get("busy") and p.get("lease", 0) > time.time())
+        ):
             return
         p["busy"] = True
+        p["lease"] = time.time() + 160
         save(i, p)
     try:
         while p["jobs"]:
@@ -112,9 +131,12 @@ def process(i):
             p.setdefault("receipts", []).append(job)
             p["jobs"].pop(0)
             p["synced"] = now()
+            if HOSTED:
+                break
             save(i, p)
-        p.update(status="ready", error=None)
+        p.update(status="pending" if p["jobs"] else "ready", error=None)
     except SYNC_ERRORS as exc:
+        print("Sync failed", type(exc).__name__)
         p.update(status="retry", error=type(exc).__name__)
     finally:
         with locks[i]:
@@ -124,6 +146,9 @@ def process(i):
 
 @asynccontextmanager
 async def lifespan(app):
+    if HOSTED:
+        yield
+        return
     init()
     with ThreadPoolExecutor(max_workers=4) as pool:
         app.state.pool = pool
@@ -143,17 +168,40 @@ async def lifespan(app):
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(
     SessionMiddleware,
-    secret_key=secrets.token_hex(32),
+    secret_key=hmac.digest(
+        os.environ["GENIFFY_API_KEY"].encode(), b"bhoolmap-session-v1", "sha256"
+    ).hex()
+    if HOSTED
+    else secrets.token_hex(32),
+    https_only=HOSTED,
     same_site="strict",
-    max_age=7200,
+    max_age=604800 if HOSTED else 7200,
 )
 app.add_middleware(
-    TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"]
+    TrustedHostMiddleware,
+    allowed_hosts=["*.vercel.app"]
+    if HOSTED
+    else ["localhost", "127.0.0.1", "testserver"],
 )
 
 
 @app.middleware("http")
 async def headers(request: Request, call_next):
+    if HOSTED and request.url.path.startswith("/api/"):
+        try:
+            ip = (
+                request.headers.get("x-vercel-forwarded-for")
+                or request.headers.get("x-real-ip")
+                or "unknown"
+            )
+            hosted.limit(ip, 80)
+            hosted.limit("total", 300)
+            if request.method == "POST":
+                length = request.headers.get("content-length", "")
+                if not length.isdecimal() or len(length) > 5 or int(length) > 2048:
+                    return JSONResponse({"detail": "Send a small JSON response."}, 413)
+        except HTTPException as error:
+            return JSONResponse({"detail": error.detail}, error.status_code)
     if request.method == "POST" and (
         request.headers.get("sec-fetch-site") == "cross-site"
         or not request.headers.get("content-type", "").startswith("application/json")
@@ -206,18 +254,26 @@ def login(request: Request, data: Login):
         i = -1
     else:
         raise HTTPException(401, "Check your demo code.")
+    classroom = request.session.get("classroom") or uuid4().hex[:20]
     request.session.clear()
+    if HOSTED:
+        request.session["classroom"] = classroom
     request.session.update(i=i, sid=uuid4().hex)
     return {"ok": True}
 
 
 @app.post("/api/logout")
 def logout(request: Request):
+    classroom = request.session.get("classroom") or uuid4().hex[:20]
     request.session.clear()
+    if HOSTED:
+        request.session["classroom"] = classroom
     return {"ok": True}
 
 
 def owner(request):
+    if HOSTED:
+        hosted.visitor.set(request.session["classroom"])
     i = request.session.get("i")
     if i is None or i < 0:
         raise HTTPException(403, "Learner session required.")
@@ -237,7 +293,9 @@ def check(request, p, token):
 @app.get("/api/state")
 def state(request: Request):
     if "i" not in request.session:
-        return {"name": None}
+        return {"name": None, "hosted": HOSTED}
+    if HOSTED:
+        hosted.visitor.set(request.session["classroom"])
     if request.session["i"] == -1:
         return teacher()
     i = owner(request)
@@ -245,6 +303,7 @@ def state(request: Request):
         p = read(i)
         result = {
             "name": NAMES[i],
+            "hosted": HOSTED,
             "teacher": False,
             "status": p["status"],
             "history": p["history"][::-1],
@@ -292,7 +351,7 @@ def retry(request: Request):
         if p["status"] == "retry":
             p["status"] = "pending" if p["jobs"] else "ready"
             save(i, p)
-            if p["jobs"]:
+            if p["jobs"] and not HOSTED:
                 app.state.pool.submit(process, i)
     return {"ok": True}
 
@@ -312,9 +371,27 @@ def hint(request: Request, data: Token):
         return {"note": note, "hint": QUESTIONS[p["qid"]].hint}
 
 
+@app.post("/api/sync")
+def sync(request: Request):
+    i = owner(request)
+    if HOSTED:
+        process(i)
+    return {"ok": True}
+
+
 def evidence(data):
     code = data.code
     reason = data.reason.strip()
+    if HOSTED and (
+        reason != REASONS.get(code, "")
+        or (
+            data.answer
+            and not re.fullmatch(r"[0-9]{1,3}(/[0-9]{1,3})?", data.answer.strip())
+        )
+    ):
+        raise HTTPException(
+            400, "Use the provided methods and small whole numbers or fractions."
+        )
     if code and (
         code not in REASONS
         or not data.confirmed
@@ -346,6 +423,10 @@ def attempt(request: Request, data: Attempt):
             correct = grade(q.id, data.answer)
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
+        if HOSTED:
+            hosted.limit("writes", 30)
+            if len(p["history"]) >= 24:
+                raise HTTPException(429, "This demo notebook is full.")
         code, reason = evidence(data)
         if q.id != "initial" and code:
             raise HTTPException(400, "Use the assigned exercise.")
@@ -390,7 +471,8 @@ def attempt(request: Request, data: Attempt):
                 )
                 enqueue(p, "correct", "", target=active, disputed=False)
         save(i, p)
-        app.state.pool.submit(process, i)
+        if not HOSTED:
+            app.state.pool.submit(process, i)
     return {"ok": True}
 
 
@@ -403,6 +485,10 @@ def dispute(request: Request, data: Attempt):
         active = p["active"]
         if not active:
             raise HTTPException(409, "No active explanation.")
+        if HOSTED:
+            hosted.limit("writes", 30)
+            if len(p["history"]) >= 24:
+                raise HTTPException(429, "This demo notebook is full.")
         code, reason = evidence(data)
         if code == active["code"]:
             raise HTTPException(400, "Choose a different explanation or unsure.")
@@ -428,7 +514,8 @@ def dispute(request: Request, data: Attempt):
         if code:
             assign(p, item)
         save(i, p)
-        app.state.pool.submit(process, i)
+        if not HOSTED:
+            app.state.pool.submit(process, i)
     return {"ok": True}
 
 

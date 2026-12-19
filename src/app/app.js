@@ -41,6 +41,7 @@ async function refresh(){
   $("#user").hidden=!state.name
   if(!state.name){
     show("welcome")
+    if(state.hosted) $("#login p").textContent="Choose a learner or enter chalk for the teacher view. Your demo class stays in this browser for seven days. Use fictional answers only."
     $("#login").reset()
     $("#exercise").reset()
     for(const selector of ["#history","#why div","#reasoning","#diagram","#help p","#help strong","#prompt","#expression"]){
@@ -54,7 +55,10 @@ async function refresh(){
     $("#sync h1").textContent=pending?"Learning from your work…":"Sync needs a retry"
     $("#sync p").textContent=pending?"Waiting for Geniffy to finish. This page updates automatically.":"Personalised practice is paused until your notes are available."
     $("#retry").hidden=pending
-    if(pending) timer=setTimeout(()=>run("",refresh),3000)
+    if(pending) timer=setTimeout(()=>run("",async()=>{
+      if(state.hosted) await api("sync",{})
+      await refresh()
+    }),state.hosted?650:3000)
     return
   }
   if(state.teacher){renderBatch();return}
@@ -106,7 +110,7 @@ function reasoning(){
   custom.maxLength=300
   custom.placeholder="Only fictional maths work. No personal details."
   words.append(custom)
-  group.append(prompt,words,confirm)
+  group.append(prompt,...(state.hosted?[]:[words]),confirm)
   return group
 }
 function dateLabel(value){

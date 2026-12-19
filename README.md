@@ -8,6 +8,10 @@ Adaptive Tutoring from Past Mistakes · [Official brief](https://www.buildathon.
 
 ## Demo
 
+**[Open the public BhoolMap classroom](https://bhoolmap.vercel.app)** · Choose Mita, enter 2/6, and confirm that you added both tops and bottoms. After sync, sign out and return in the same browser to see the targeted number-line question. Enter **chalk** to see the teacher view for your own demo class.
+
+The public demo isolates classrooms by signed browser cookie. A separate browser or private window starts a different class. The cookie lasts seven days from use. Clearing it loses access to that classroom. This does not erase remote records. Use synthetic fractions and the provided explanations only.
+
 [Captioned walkthrough, 2 min 36 s](docs/walkthrough.mp4) · [Seven slides](docs/slides.pdf) · [Live evaluation](docs/evaluation.json)
 
 The silent walkthrough uses edited screenshots of live runs. It switches between Mita’s isolated recording run and the three-learner classroom. Indexing time is condensed. All profiles are synthetic. The video includes a screenshot of redacted CLI output.
@@ -59,9 +63,15 @@ Isolation checks covered profile markers, learner-space names and source IDs. Th
 
 ![Session, worker and memory architecture](docs/architecture.png)
 
-One FastAPI process uses signed, short-lived demo sessions. The server maps a code to a profile, serializes changes per learner and checks the session and issued question token. The SQLite file holds one state record per learner with append-only attempt history, a pending queue, receipts and progress. Local state can veto old evidence. A live lookup must authorize a personalized exercise. Teacher counts come from the latest synced profiles and exclude pending or disputed assignments. The browser never receives the API key or answer key.
+The local build uses one FastAPI process with signed, short-lived demo sessions. The server maps a code to a profile, serializes changes per learner and checks the session and issued question token. The SQLite file holds one state record per learner with append-only attempt history, a pending queue, receipts and progress. Local state can veto old evidence. A live lookup must authorize a personalized exercise. Teacher counts come from the latest synced profiles and exclude pending or disputed assignments. The browser never receives the API key or answer key.
 
-Use only fictional data on localhost. The intentionally simple public demo codes are unsuitable for real students. This single-worker build has no production identity provider, multi-instance coordination or managed retention. Preserving the local database is essential for space mappings. A fresh run creates new learner spaces and retains the shared syllabus.
+Use only fictional data. The intentionally simple public demo codes are unsuitable for real students. This single-worker build has no production identity provider, multi-instance coordination or managed retention. Preserving the local database is essential for space mappings. A fresh run creates new learner spaces and retains the shared syllabus.
+
+### Public deployment
+
+[The Vercel entrypoint](api/tutor.py) uses [private Blob storage](src/server/hosted.py) for versioned classroom records. Each sync request advances one queued job. Keep the page open or return to that profile to resume. The public demo caps history at 24 entries per learner and limits traffic per running instance. Longer processing times can require a retry. Geniffy and hosting quotas apply.
+
+Production requires a private Blob store connected to the project, its BLOB_STORE_ID, and two sensitive server variables. Set GENIFFY_API_KEY to the authorized key and BHOOLMAP_LESSON to the JSON metadata generated in .local/syllabus.json by a successful local syllabus retrieval. Never commit these values. The shared PDF must have the same checksum as the uploaded source. Rotating the Geniffy key also invalidates demo sessions. Local operation continues to use SQLite.
 
 ## Project structure
 
@@ -105,7 +115,7 @@ The following commands use the real service and can consume account quota. Each 
 .\.venv\Scripts\python.exe -m tests.dispute_live
 ~~~
 
-The live probe checks fresh-process retrieval, isolation, correction and the shared lesson. The evaluation uses separate browser-equivalent HTTP sessions. The actual Edge browser run tested two sessions for the same 2/4 answer, a server restart, Mita’s retirement and the aggregate view. The exact two-ADD-to-one count transition is covered by the offline suite. Starlette warns about its current httpx test-client integration. No type checker is configured.
+The live probe checks fresh-process retrieval, isolation, correction and the shared lesson. The evaluation uses separate browser-equivalent HTTP sessions. The actual Edge browser run tested two sessions for the same 2/4 answer, a server restart, Mita’s retirement and the aggregate view. The exact two-ADD-to-one count transition is covered by the offline suite. No type checker is configured.
 
 ## Team
 

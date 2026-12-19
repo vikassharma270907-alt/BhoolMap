@@ -1,0 +1,9 @@
+{
+  "routes": [{"src": "/(.*)", "dest": "/api/tutor"}],
+  "functions": {
+    "api/tutor.py": {
+      "maxDuration": 120,
+      "includeFiles": "{docs/equal-units.pdf,src/**}"
+    }
+  }
+}
