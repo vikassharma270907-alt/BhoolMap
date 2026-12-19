@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BhoolMap · Fraction practice</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script defer src="/static/app.js"></script>
+</head>
+<body>
+<header>
+  <strong class="brand"><svg aria-hidden="true" width="36" height="36" viewBox="0 0 40 40"><circle cx="20" cy="20" r="19" fill="#2147ae"/><path fill="#aaf3cd" d="M19 21v17a18 18 0 0 1-17-17z"/><path d="M21 19V1a18 18 0 0 1 18 18z" fill="#ffb75c"/><path d="M0 20h40M20 0v40" stroke="white" stroke-width="3"/></svg>BhoolMap</strong>
+  <div id="user" hidden><span id="name"></span><button id="logout" class="link">Sign out</button></div>
+</header>
+<main>
+  <p role="status" id="status">Opening BhoolMap…</p>
+  <div id="error" hidden role="alert"><span></span> <button class="link" id="reload">Reload</button></div>
+  <section id="welcome" hidden>
+    <div class="cover">
+      <h1>Fractions,<br>piece by piece.</h1>
+      <p>Tell us how you solved a sum. Your reasoning shapes the next question.</p>
+      <svg viewBox="0 0 480 202" aria-hidden="true" class="drawing">
+        <g transform="translate(100 98) rotate(-14)" stroke="#112b68" stroke-width="3">
+          <circle cy="6" r="76" fill="#112b68"/>
+          <circle r="76" fill="#fffcf3"/>
+          <path d="M-76 0a76 76 0 0 1 152 0Z" fill="#aaf3cd"/>
+          <path d="M-48 -44q21 -22 45 -20" fill="none" stroke="white" stroke-width="5" stroke-linecap="round"/>
+        </g>
+        <path d="M212 98h58M241 69v58" stroke="white" stroke-linecap="round" stroke-width="10"/>
+        <g transform="translate(379 106) rotate(8)" stroke="#112b68" stroke-width="3">
+          <circle cy="6" r="76" fill="#112b68"/>
+          <circle r="76" fill="#fffcf3"/><path d="M0 -76V76M-76 0H76"/>
+          <path d="M6 -7v-76A76 76 0 0 1 82 -7Z" fill="#ffb75c"/>
+          <path d="M22 -68q28 7 40 33" fill="none" stroke="white" stroke-width="5" stroke-linecap="round"/>
+        </g>
+      </svg>
+    </div>
+    <form id="login">
+      <h2>Open your notebook</h2>
+      <p>Enter your learner or teacher code.</p>
+      <label for="code">Access code</label>
+      <input id="code" required maxlength="100" autocomplete="off" type="password">
+      <button class="primary">Sign in</button>
+      <fieldset id="demo"><legend>Try a fictional learner</legend>
+        <button type="button">Asha</button><button type="button">Rafi</button><button type="button">Mita</button>
+      </fieldset>
+    </form>
+  </section>
+  <section id="sync" hidden><h1></h1><p></p><button class="primary" id="retry">Retry sync</button></section>
+  <section id="practice" hidden>
+    <div class="layout">
+      <form id="exercise">
+        <h1 id="prompt" tabindex="-1"></h1>
+        <div id="expression"></div>
+        <div id="diagram"></div>
+        <div class="row"><label for="answer">Your answer</label><button class="link" type="button" id="hint">Show a hint</button></div>
+        <aside id="help" hidden aria-live="polite"><strong></strong><p></p><small>Using a hint makes this a guided attempt.</small></aside>
+        <input id="answer" required maxlength="48" autocomplete="off" placeholder="Whole number or fraction" spellcheck="false">
+        <div id="reasoning"></div>
+        <button class="primary" id="save">Check answer</button>
+      </form>
+      <div class="notes">
+        <aside id="why"><h2>Why this question?</h2><div></div></aside>
+        <section><h2>Practice history</h2><div id="history"></div></section>
+      </div>
+    </div>
+  </section>
+  <section id="batch" hidden>
+    <div class="row"><h1>Batch overview</h1><button class="link" id="update">Refresh</button></div>
+    <p id="lastSync"></p>
+    <div class="layout">
+      <section id="ranks"><h2>Open practice needs</h2><p>Counted once per learner. Only confirmed, synced needs are shown.</p><div></div></section>
+      <aside id="teach"><h2>Next five minutes</h2><div></div></aside>
+    </div>
+  </section>
+  <noscript>Please enable JavaScript to use this notebook.</noscript>
+</main>
+<footer>West Bengal maths batch <span>Fictional profiles only</span></footer>
+</body>
+</html>

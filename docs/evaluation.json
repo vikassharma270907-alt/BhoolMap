@@ -1,0 +1,102 @@
+{
+  "utc": "2026-12-19T15:31:52+00:00",
+  "resumed": false,
+  "seconds_this_invocation": 128.95,
+  "baseline": {
+    "questions": [
+      "initial",
+      "initial",
+      "initial",
+      "initial",
+      "initial",
+      "initial"
+    ],
+    "policy": "generic diagnostic, no SDK calls",
+    "seconds": 0.0
+  },
+  "synthetic_cases": [
+    {
+      "case": 1,
+      "target": "KEEP",
+      "status": "passed",
+      "leak": false,
+      "first": "KEEP1",
+      "routed": true,
+      "return_question": "neutral",
+      "stale": false,
+      "retired": true,
+      "seconds": 64.31,
+      "source_count": 5
+    },
+    {
+      "case": 2,
+      "target": "KEEP",
+      "status": "passed",
+      "leak": false,
+      "first": "KEEP1",
+      "routed": true,
+      "return_question": "neutral",
+      "stale": false,
+      "retired": true,
+      "seconds": 72.09,
+      "source_count": 5
+    },
+    {
+      "case": 3,
+      "target": "SCALE",
+      "status": "passed",
+      "leak": false,
+      "first": "SCALE1",
+      "routed": true,
+      "return_question": "neutral",
+      "stale": false,
+      "retired": true,
+      "seconds": 65.59,
+      "source_count": 5
+    },
+    {
+      "case": 4,
+      "target": "SCALE",
+      "status": "passed",
+      "leak": false,
+      "first": "SCALE1",
+      "routed": true,
+      "return_question": "neutral",
+      "stale": false,
+      "retired": true,
+      "seconds": 56.97,
+      "source_count": 5
+    },
+    {
+      "case": 5,
+      "target": "ADD",
+      "status": "passed",
+      "leak": false,
+      "first": "ADD1",
+      "routed": true,
+      "return_question": "neutral",
+      "stale": false,
+      "retired": true,
+      "seconds": 63.23,
+      "source_count": 5
+    },
+    {
+      "case": 6,
+      "target": "unsure",
+      "status": "passed",
+      "leak": false,
+      "first": "initial",
+      "abstained": true,
+      "seconds": 13.03,
+      "source_count": 1
+    }
+  ],
+  "counts": {
+    "routed": 5,
+    "abstained": 1,
+    "retired": 5,
+    "stale": 0,
+    "leak": 0
+  },
+  "pending": 0
+}
